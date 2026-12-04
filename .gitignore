@@ -1,0 +1,53 @@
+# Composer
+/vendor/
+composer.phar
+
+# Node & frontend build assets
+/node_modules/
+/public/build/
+/public/hot/
+/public/storage/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Laravel runtime & storage
+/storage/*.key
+/storage/pail/
+/storage/logs/*
+!/storage/logs/.gitignore
+/bootstrap/cache/*.php
+!/bootstrap/cache/.gitignore
+
+# Testing & coverage
+/.phpunit.cache/
+/.phpunit.result.cache
+/coverage/
+
+# SQLite database files
+/database/*.sqlite
+/database/*.sqlite-journal
+/*.sqlite
+
+# Logs
+*.log
+
+# Auth & tooling
+/auth.json
+/.phpactor.json
+/Homestead.json
+/Homestead.yaml
+
+# Editor directories and files
+/.fleet/
+/.idea/
+/.nova/
+/.vscode/
+/.zed/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.sw?
+*~
