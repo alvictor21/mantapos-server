@@ -167,6 +167,7 @@ Setiap role juga memiliki endpoint:
 | --- | --- |
 | `GET` | `/api/supervisor/me` |
 | `POST` | `/api/supervisor/logout` |
+| `GET` | `/api/supervisor/dashboard` |
 | `PATCH` | `/api/supervisor/settings` |
 | `GET` | `/api/supervisor/billing` |
 | `POST` | `/api/supervisor/billing/upgrade` |
@@ -184,6 +185,10 @@ Setiap role juga memiliki endpoint:
 | `POST` | `/api/cashier/logout` | Logout |
 | `GET` | `/api/cashier/products` | Daftar produk outlet |
 | `POST` | `/api/cashier/products` | Tambah produk + upload gambar |
+| `GET` | `/api/cashier/customers` | Daftar pelanggan outlet (mendukung `search` & `limit`) |
+| `POST` | `/api/cashier/customers` | Tambah pelanggan |
+| `PATCH` | `/api/cashier/customers/{customer}` | Edit pelanggan |
+| `DELETE` | `/api/cashier/customers/{customer}` | Hapus pelanggan |
 | `GET` | `/api/cashier/orders` | Riwayat orders outlet |
 | `POST` | `/api/cashier/orders` | Simpan transaksi POS |
 
@@ -207,6 +212,7 @@ Setiap role juga memiliki endpoint:
 
 ```json
 {
+  "customer_id": "CUST-0001",
   "customer_name": "Budi",
   "payment_method": "cash",
   "items": [
@@ -218,7 +224,9 @@ Setiap role juga memiliki endpoint:
 }
 ```
 
-- `customer_name` opsional.
+- `customer_id` opsional; jika diisi harus pelanggan milik outlet kasir yang login.
+- `customer_name` opsional. Bila `customer_id` dikirim, nama diambil dari data pelanggan.
+- Setiap transaksi dengan `customer_id` menambah `visits` pelanggan.
 - `payment_method` wajib: `cash`, `qris`, atau `transfer`.
 - Harga, subtotal, PPN 12%, dan total dihitung ulang oleh backend.
 - Stok dan kepemilikan produk divalidasi terhadap outlet kasir yang login.

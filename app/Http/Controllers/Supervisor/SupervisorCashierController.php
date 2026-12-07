@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Supervisor;
 
 use App\Http\Controllers\Controller;
 use App\Models\Cashier;
+use App\Models\Order;
 use App\Models\Outlet;
 use App\Models\SupervisorUser;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -56,8 +58,22 @@ class SupervisorCashierController extends Controller
         $outlets = Outlet::with('cashier')
             ->where('tenant_id', $tenantId)
             ->latest()
-            ->get()
-            ->map(function (Outlet $outlet) {
+            ->get();
+
+        // Omset dihitung dari order sukses dan dikelompokkan per outlet_id.
+        $todayRevenue = $this->revenueByOutlet(
+            $tenantId,
+            now()->startOfDay(),
+            now()->endOfDay()
+        );
+        $monthRevenue = $this->revenueByOutlet(
+            $tenantId,
+            now()->startOfMonth()->startOfDay(),
+            now()->endOfMonth()->endOfDay()
+        );
+
+        $data = $outlets
+            ->map(function (Outlet $outlet) use ($todayRevenue, $monthRevenue) {
                 return [
                     'id' => $outlet->id,
                     'outlet_id' => $outlet->outlet_id,
@@ -67,6 +83,8 @@ class SupervisorCashierController extends Controller
                     'cashierStatus' => $outlet->cashier
                         ? ($outlet->cashier->status === 'accepted' ? 'Active' : 'Suspended')
                         : null,
+                    'todayRevenue' => (int) ($todayRevenue[$outlet->outlet_id] ?? 0),
+                    'monthRevenue' => (int) ($monthRevenue[$outlet->outlet_id] ?? 0),
                     'createdAt' => $outlet->created_at?->format('d M Y'),
                 ];
             })
@@ -74,8 +92,22 @@ class SupervisorCashierController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $outlets,
+            'data' => $data,
         ]);
+    }
+
+    /**
+     * Total omset per outlet pada rentang waktu tertentu.
+     */
+    private function revenueByOutlet(string $tenantId, Carbon $start, Carbon $end): \Illuminate\Support\Collection
+    {
+        return Order::query()
+            ->where('tenant_id', $tenantId)
+            ->where('status', 'success')
+            ->whereBetween('order_time', [$start, $end])
+            ->selectRaw('outlet_id, COALESCE(SUM(total_amount), 0) as total')
+            ->groupBy('outlet_id')
+            ->pluck('total', 'outlet_id');
     }
 
     /**

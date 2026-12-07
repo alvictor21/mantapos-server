@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Cashier;
 
 use App\Http\Controllers\Controller;
 use App\Models\Cashier;
+use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -61,6 +62,7 @@ class PosController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
+            'customer_id' => ['nullable', 'string', 'max:255'],
             'customer_name' => ['nullable', 'string', 'max:255'],
             'payment_method' => ['required', Rule::in(['cash', 'qris', 'transfer'])],
             'items' => ['required', 'array', 'min:1'],
@@ -87,6 +89,27 @@ class PosController extends Controller
         }
 
         $data = $validator->validated();
+
+        // Pelanggan yang dipilih dari autocomplete POS harus milik outlet kasir ini.
+        $customer = null;
+
+        if (filled($data['customer_id'] ?? null)) {
+            $customer = Customer::query()
+                ->where('tenant_id', $cashier->tenant_id)
+                ->where('outlet_id', $cashier->outlet_id)
+                ->where('customer_id', $data['customer_id'])
+                ->first();
+
+            if (! $customer) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pelanggan yang dipilih tidak ditemukan di outlet ini.',
+                    'errors' => [
+                        'customer_id' => ['Pelanggan yang dipilih tidak ditemukan di outlet ini.'],
+                    ],
+                ], 422);
+            }
+        }
 
         // Gabungkan produk yang sama agar satu produk hanya punya satu baris item.
         $requestedItems = collect($data['items'])
@@ -156,9 +179,14 @@ class PosController extends Controller
         $taxAmount = (int) round($subtotal * self::TAX_RATE);
         $totalAmount = $subtotal + $taxAmount;
         $orderTime = now();
-        $customerName = filled($data['customer_name'] ?? null)
-            ? trim($data['customer_name'])
-            : null;
+        $customerName = $customer?->customer_name;
+
+        if (! $customerName) {
+            $customerName = filled($data['customer_name'] ?? null)
+                ? trim($data['customer_name'])
+                : null;
+        }
+
         $orderId = $this->generateOrderId($cashier->outlet_id, $orderTime);
 
         DB::beginTransaction();
@@ -169,7 +197,7 @@ class PosController extends Controller
                 'outlet_id' => $cashier->outlet_id,
                 'order_id' => $orderId,
                 'order_time' => $orderTime,
-                'customer_id' => null,
+                'customer_id' => $customer?->customer_id,
                 'customer_name' => $customerName,
                 'total_amount' => $totalAmount,
                 'payment_method' => $data['payment_method'],
@@ -186,6 +214,11 @@ class PosController extends Controller
                     'unit_price' => $item['unit_price'],
                     'subtotal' => $item['subtotal'],
                 ]);
+            }
+
+            // Kunjungan pelanggan bertambah setiap transaksi yang tertaut ke akunnya.
+            if ($customer) {
+                $customer->increment('visits');
             }
 
             DB::commit();
@@ -217,6 +250,7 @@ class PosController extends Controller
             'id' => $order->id,
             'order_id' => $order->order_id,
             'order_time' => $order->order_time?->toIso8601String(),
+            'customer_id' => $order->customer_id,
             'customer_name' => $order->customer_name,
             'payment_method' => $order->payment_method,
             'total_amount' => (int) $order->total_amount,
